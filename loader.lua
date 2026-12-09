@@ -1,7 +1,8 @@
+
 local raws = {
-	"https://gist.githubusercontent.com/achachachachapigeon-arch/89aebc2f25e73b31f97af5c692c039f7/raw/b40885ecc38c40e706a8059e328b",
-	"https://gist.githubusercontent.com/achachachachapigeon-arch/9e43478f5d8c60d353a218277094db8b/raw/fc40aa342a1e15936e736e0bdeca65c3568a1327/Rochess%2520",
-	"https://gist.githubusercontent.com/achachachachapigeon-arch/efeca1b578e3e9a82285bcee7cfbcbf5/raw/5c3027981a041f99068df3eae60ad06cd18771b0/Rochess%2520script%25203",
+	"https://gist.githubusercontent.com/achachachachapigeon-arch/6a8456eb15802a13b69536f3471d5b36/raw/37cfa1aa99d0c6f92f9564087e5c04e9c7de88ab/gistfile1.txt",
+	"https://gist.githubusercontent.com/achachachachapigeon-arch/195fe8e2620aa9210f6be53c688488fa/raw/c102794eaa7965110832f40db9821d4ac86e11ec/gistfile1.txt",
+	"https://gist.githubusercontent.com/achachachachapigeon-arch/8ca8d8a0a77361ba68fdb30a673c83ee/raw/c0cdf936efc7977fd9443ae1f3a58c11aba37fb7/gistfile1.txt",
 }
 
 local shared = {}
@@ -16,7 +17,7 @@ for i, url in ipairs(raws) do
 		break
 	end
 
-	local fn, compErr = loadstring(code)
+	local fn, compErr = loadstring(code, "@raw_" .. i)
 	if not fn then
 		warn("Error compile raw #" .. i .. ": " .. tostring(compErr))
 		break
