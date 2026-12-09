@@ -38,4 +38,3 @@ for i, url in ipairs(raws) do
 		shared["part" .. i] = out
 	end
 end
-
