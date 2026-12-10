@@ -1,7 +1,7 @@
 local RAW_URLS = {
-	config = "https://gist.githubusercontent.com/achachachachapigeon-arch/e46df74ab2f7adc97b59cc52a8fb0c90/raw/c0df1a31bcc0f62e461582225601362ccbc26f76/gistfile1.txt",
-	engine = "https://gist.githubusercontent.com/achachachachapigeon-arch/f2f80386d89211c06ddac2b5487d0888/raw/bc7435bad74ca33bf57cf62f32256a865ff21675/gistfile1.txt",
-	ui     = "https://gist.githubusercontent.com/achachachachapigeon-arch/985714a95f3c71d709687e621ccffb38/raw/db962f4fa3495b34b30aba185d545473b6c051be/gistfile1.txt",
+	config = "https://gist.githubusercontent.com/achachachachapigeon-arch/b3e113830002c9a7c5238686846a56ac/raw/a1c5c1236310476ffb747d5c8efd3199a5a8678e/gistfile1.txt",
+	engine = "https://gist.githubusercontent.com/achachachachapigeon-arch/fba4ac863b2cddc6ba82edbf4a875e0b/raw/f384c8c97784c3d182af72110a2e60a0c12f45e3/gistfile1.txt",
+	ui     = "https://gist.githubusercontent.com/achachachachapigeon-arch/c5db984c2275b860647dafb483fe2fe4/raw/bad9f57f11709a4afe0243ee9fd9ad691577abf8/gistfile1.txt",
 }
 
 local function getSvc(name)
