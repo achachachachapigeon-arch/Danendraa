@@ -1,7 +1,7 @@
 local RAW_URLS = {
 	config = "https://gist.githubusercontent.com/achachachachapigeon-arch/195fe8e2620aa9210f6be53c688488fa/raw/c102794eaa7965110832f40db9821d4ac86e11ec/gistfile1.txt",
-	engine = "https://gist.githubusercontent.com/achachachachapigeon-arch/4bcfbf702b5aacd3d538668cc96dfd7e/raw/1deb7d9d73d3b507a8c26059f7028381436026c5/gistfile1.txt",
-	ui     = "https://gist.githubusercontent.com/achachachachapigeon-arch/6a8456eb15802a13b69536f3471d5b36/raw/37cfa1aa99d0c6f92f9564087e5c04e9c7de88ab/gistfile1.txt",
+	engine = "https://gist.githubusercontent.com/achachachachapigeon-arch/f2f80386d89211c06ddac2b5487d0888/raw/bc7435bad74ca33bf57cf62f32256a865ff21675/gistfile1.txt",
+	ui     = "https://gist.githubusercontent.com/achachachachapigeon-arch/a04c345ab1c3a826970696c064c76372/raw/6d6898bb0163cd1097f228a9d681a5006727bcdc/gistfile1.txt",
 }
 
 local Players = game:GetService("Players")
