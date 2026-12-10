@@ -92,6 +92,13 @@ local ctx = {
 	},
 }
 
+_G.ctx = ctx
+if type(getgenv) == "function" then
+	pcall(function()
+		getgenv().ctx = ctx
+	end)
+end
+
 local function compileChunk(src, chunkLabel)
 	local clean = src:gsub("^\239\187\191", "")
 	local fn, compErr = loadstring(clean, chunkLabel)
