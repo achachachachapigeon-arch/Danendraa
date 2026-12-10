@@ -4,38 +4,122 @@ local RAW_URLS = {
 	ui     = "https://gist.githubusercontent.com/achachachachapigeon-arch/a04c345ab1c3a826970696c064c76372/raw/6d6898bb0163cd1097f228a9d681a5006727bcdc/gistfile1.txt",
 }
 
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
+local function getSvc(name)
+	local ok, svc = pcall(function()
+		return game:GetService(name)
+	end)
+	if not ok or not svc then
+		return nil
+	end
+	if typeof(cloneref) == "function" then
+		local cOk, cloned = pcall(cloneref, svc)
+		if cOk and cloned then
+			return cloned
+		end
+	end
+	return svc
+end
 
-if not Players.LocalPlayer then
+local Players = getSvc("Players")
+local TweenService = getSvc("TweenService")
+local UserInputService = getSvc("UserInputService")
+local RunService = getSvc("RunService")
+local ReplicatedStorage = getSvc("ReplicatedStorage")
+
+if Players and not Players.LocalPlayer then
 	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
 end
 
+local function reqSafe(inst)
+	if not inst then
+		return nil
+	end
+	local ok, mod = pcall(require, inst)
+	return ok and mod or nil
+end
+
+local chessFolder = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Chess")
+local chessClientFolder = ReplicatedStorage and ReplicatedStorage:FindFirstChild("ChessClient")
+
 local ctx = {
 	Players = Players,
-	LocalPlayer = Players.LocalPlayer,
+	LocalPlayer = Players and Players.LocalPlayer or nil,
 	TweenService = TweenService,
 	UserInputService = UserInputService,
 	RunService = RunService,
+	ReplicatedStorage = ReplicatedStorage,
+	App = reqSafe(chessClientFolder and chessClientFolder:FindFirstChild("App")),
+	BotEngine = reqSafe(chessFolder and chessFolder:FindFirstChild("VortexBot")),
+	BoardHelper = reqSafe(chessFolder and chessFolder:FindFirstChild("Engine")),
+	Config = nil,
+	Engine = nil,
+	UI = nil,
 	state = {
 		enabled = true,
 		minimized = false,
 		isResizing = false,
 		resizeCooldownActive = false,
+		resizeGen = 0,
+		isThinking = false,
+		isClassifying = false,
 		selectedGambitId = "none",
-		ratingIndex = 1,
+		ratingIndex = 5,
 		evalGeneration = 0,
+		classifyGeneration = 0,
+		promoSeqToken = 0,
 		lastEvaluatedKey = nil,
+		lastMoveCount = -1,
+		lastClassifiedPly = -1,
+		activeSessionRef = nil,
+		apStreak = 0,
+		apNonce = 1,
+		lockedPromoText = "Promo:?",
+		lockedPromoKind = "question",
+		apHistory = {},
+		evalCache = {},
+		evalCacheOrder = {},
+		plyEvalHistory = {},
+		connections = {},
 		engineSettings = {
+			engineModeOverride = nil,
+			depthOverride = nil,
+			thinkTimeOverride = nil,
+			skillOverride = nil,
+			adaptiveClock = true,
+			antiPattern = true,
 			gameStyle = "vortex",
 		},
 	},
 }
 
-local function fetchAndRun(name: string, url: string, chunkLabel: string)
-	local cleanUrl = url:gsub("%s+", "")
+local function compileChunk(src, chunkLabel)
+	local clean = src:gsub("^\239\187\191", "")
+	local fn, compErr = loadstring(clean, chunkLabel)
+	if type(fn) == "function" then
+		return fn, nil
+	end
+
+	-- Fallback: buang --!strict dan anotasi tipe sederhana jika executor menolak
+	local stripped = clean
+		:gsub("^%-%-!strict%s*\r?\n", "")
+		:gsub(":%s*{%s*%[%s*string%s*%]%s*:%s*any%s*}", "")
+		:gsub("%s*:%s*[A-Za-z_][A-Za-z0-9_%?%[%]%s:{}]*", "")
+
+	local fn2, compErr2 = loadstring(stripped, chunkLabel .. "_compat")
+	if type(fn2) == "function" then
+		return fn2, nil
+	end
+
+	return nil, compErr2 or compErr
+end
+
+local function fetchAndRun(name, url, chunkLabel)
+	local cleanUrl = tostring(url or ""):gsub("%s+", "")
+	if cleanUrl == "" or cleanUrl == "FILL HERE" then
+		warn("[LOADER] URL kosong untuk " .. name)
+		return nil
+	end
+
 	local sep = cleanUrl:find("?", 1, true) and "&" or "?"
 	local bustUrl = cleanUrl .. sep .. "t=" .. tostring(os.clock())
 
@@ -53,7 +137,12 @@ local function fetchAndRun(name: string, url: string, chunkLabel: string)
 		return nil
 	end
 
-	local fn, compErr = loadstring(src, chunkLabel)
+	if src:match("^%s*<!DOCTYPE") or src:match("^%s*<html") then
+		warn("[LOADER] Respons HTML untuk " .. name .. " (cek URL/raw).")
+		return nil
+	end
+
+	local fn, compErr = compileChunk(src, chunkLabel)
 	if type(fn) ~= "function" then
 		warn("[LOADER] Gagal compile " .. name .. ": " .. tostring(compErr))
 		return nil
@@ -66,17 +155,35 @@ local function fetchAndRun(name: string, url: string, chunkLabel: string)
 	end
 
 	if type(modOrErr) == "function" then
-		local okInit, initErr = pcall(modOrErr, ctx)
+		local okInit, initRes = pcall(modOrErr, ctx)
 		if not okInit then
-			warn("[LOADER] Error init " .. name .. ": " .. tostring(initErr))
+			warn("[LOADER] Error init " .. name .. ": " .. tostring(initRes))
 			return nil
 		end
-		return initErr
+		return initRes ~= nil and initRes or ctx[name:find("Config") and "Config" or name:find("Engine") and "Engine" or "UI"]
 	end
 
 	return modOrErr
 end
 
 ctx.Config = fetchAndRun("raw #1 (Config)", RAW_URLS.config, "@raw_1")
+if not ctx.Config then
+	warn("[LOADER] Stop: Config gagal dimuat.")
+	return
+end
+
 ctx.Engine = fetchAndRun("raw #2 (Engine)", RAW_URLS.engine, "@raw_2")
+if not ctx.Engine then
+	warn("[LOADER] Stop: Engine gagal dimuat.")
+	return
+end
+
 ctx.UI = fetchAndRun("raw #3 (UI)", RAW_URLS.ui, "@raw_3")
+if not ctx.UI then
+	warn("[LOADER] Stop: UI gagal dimuat.")
+	return
+end
+
+if type(ctx.Engine) == "table" and type(ctx.Engine.startLoop) == "function" then
+	pcall(ctx.Engine.startLoop, ctx)
+end
