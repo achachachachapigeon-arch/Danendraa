@@ -99,7 +99,6 @@ local function compileChunk(src, chunkLabel)
 		return fn, nil
 	end
 
-	-- Fallback: buang --!strict dan anotasi tipe sederhana jika executor menolak
 	local stripped = clean
 		:gsub("^%-%-!strict%s*\r?\n", "")
 		:gsub(":%s*{%s*%[%s*string%s*%]%s*:%s*any%s*}", "")
@@ -113,10 +112,10 @@ local function compileChunk(src, chunkLabel)
 	return nil, compErr2 or compErr
 end
 
-local function fetchAndRun(name, url, chunkLabel)
+local function loadModule(key, label, url)
 	local cleanUrl = tostring(url or ""):gsub("%s+", "")
-	if cleanUrl == "" or cleanUrl == "FILL HERE" then
-		warn("[LOADER] URL kosong untuk " .. name)
+	if cleanUrl == "" then
+		warn("[FUSION] URL kosong untuk " .. label)
 		return nil
 	end
 
@@ -133,54 +132,49 @@ local function fetchAndRun(name, url, chunkLabel)
 	end
 
 	if not okHttp or type(src) ~= "string" or #src == 0 then
-		warn("[LOADER] Gagal ambil " .. name .. ": " .. tostring(src))
+		warn("[FUSION] Gagal ambil " .. label .. ": " .. tostring(src))
 		return nil
 	end
 
 	if src:match("^%s*<!DOCTYPE") or src:match("^%s*<html") then
-		warn("[LOADER] Respons HTML untuk " .. name .. " (cek URL/raw).")
+		warn("[FUSION] Respons HTML untuk " .. label)
 		return nil
 	end
 
-	local fn, compErr = compileChunk(src, chunkLabel)
+	local fn, compErr = compileChunk(src, "@" .. key)
 	if type(fn) ~= "function" then
-		warn("[LOADER] Gagal compile " .. name .. ": " .. tostring(compErr))
+		warn("[FUSION] Gagal compile " .. label .. ": " .. tostring(compErr))
 		return nil
 	end
 
-	local okRun, modOrErr = pcall(fn)
+	local okRun, factoryOrMod = pcall(fn)
 	if not okRun then
-		warn("[LOADER] Gagal jalankan chunk " .. name .. ": " .. tostring(modOrErr))
+		warn("[FUSION] Gagal jalankan chunk " .. label .. ": " .. tostring(factoryOrMod))
 		return nil
 	end
 
-	if type(modOrErr) == "function" then
-		local okInit, initRes = pcall(modOrErr, ctx)
+	local result = factoryOrMod
+	if type(factoryOrMod) == "function" then
+		local okInit, initRet = pcall(factoryOrMod, ctx)
 		if not okInit then
-			warn("[LOADER] Error init " .. name .. ": " .. tostring(initRes))
+			warn("[FUSION] Error init " .. label .. ": " .. tostring(initRet))
 			return nil
 		end
-		return initRes ~= nil and initRes or ctx[name:find("Config") and "Config" or name:find("Engine") and "Engine" or "UI"]
+		result = initRet
 	end
 
-	return modOrErr
+	ctx[key] = result or ctx[key]
+	print("[FUSION] " .. label .. " OK")
+	return ctx[key]
 end
 
-ctx.Config = fetchAndRun("raw #1 (Config)", RAW_URLS.config, "@raw_1")
-if not ctx.Config then
-	warn("[LOADER] Stop: Config gagal dimuat.")
+if not loadModule("Config", "Config", RAW_URLS.config) then
 	return
 end
-
-ctx.Engine = fetchAndRun("raw #2 (Engine)", RAW_URLS.engine, "@raw_2")
-if not ctx.Engine then
-	warn("[LOADER] Stop: Engine gagal dimuat.")
+if not loadModule("Engine", "Engine", RAW_URLS.engine) then
 	return
 end
-
-ctx.UI = fetchAndRun("raw #3 (UI)", RAW_URLS.ui, "@raw_3")
-if not ctx.UI then
-	warn("[LOADER] Stop: UI gagal dimuat.")
+if not loadModule("UI", "UI", RAW_URLS.ui) then
 	return
 end
 
