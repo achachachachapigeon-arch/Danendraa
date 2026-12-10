@@ -99,8 +99,49 @@ if type(getgenv) == "function" then
 	end)
 end
 
+local function httpFetch(url)
+	local cleanUrl = tostring(url or ""):gsub("%s+", "")
+	if cleanUrl == "" then
+		return false, "URL kosong"
+	end
+
+	local sep = cleanUrl:find("?", 1, true) and "&" or "?"
+	local bustUrl = cleanUrl .. sep .. "t=" .. tostring(os.clock()) .. "_" .. tostring(math.random(1000, 9999))
+
+	local okHttp, src = pcall(function()
+		return game:HttpGet(bustUrl, true)
+	end)
+	if not okHttp or type(src) ~= "string" or #src == 0 then
+		okHttp, src = pcall(function()
+			return game:HttpGet(bustUrl)
+		end)
+	end
+
+	if okHttp and type(src) == "string" and #src > 0 then
+		return true, src
+	end
+
+	local reqFn = (type(request) == "function" and request)
+		or (type(http) == "table" and type(http.request) == "function" and http.request)
+		or (type(http_request) == "function" and http_request)
+		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+		or nil
+
+	if reqFn then
+		local rOk, rRes = pcall(reqFn, { Url = bustUrl, Method = "GET" })
+		if rOk and type(rRes) == "table" and type(rRes.Body) == "string" and #rRes.Body > 0 then
+			return true, rRes.Body
+		end
+	end
+
+	return false, tostring(src)
+end
+
 local function compileChunk(src, chunkLabel)
-	local clean = src:gsub("^\239\187\191", "")
+	local clean = tostring(src or "")
+		:gsub("^\239\187\191", "")
+		:gsub("\194\160", " ")
+
 	local fn, compErr = loadstring(clean, chunkLabel)
 	if type(fn) == "function" then
 		return fn, nil
@@ -120,35 +161,18 @@ local function compileChunk(src, chunkLabel)
 end
 
 local function loadModule(key, label, url)
-	local cleanUrl = tostring(url or ""):gsub("%s+", "")
-	if cleanUrl == "" then
-		warn("[FUSION] URL kosong untuk " .. label)
+	local okFetch, srcOrErr = httpFetch(url)
+	if not okFetch then
+		warn("[FUSION] Gagal ambil " .. label .. ": " .. tostring(srcOrErr))
 		return nil
 	end
 
-	local sep = cleanUrl:find("?", 1, true) and "&" or "?"
-	local bustUrl = cleanUrl .. sep .. "t=" .. tostring(os.clock())
-
-	local okHttp, src = pcall(function()
-		return game:HttpGet(bustUrl, true)
-	end)
-	if not okHttp or type(src) ~= "string" or #src == 0 then
-		okHttp, src = pcall(function()
-			return game:HttpGet(bustUrl)
-		end)
-	end
-
-	if not okHttp or type(src) ~= "string" or #src == 0 then
-		warn("[FUSION] Gagal ambil " .. label .. ": " .. tostring(src))
-		return nil
-	end
-
-	if src:match("^%s*<!DOCTYPE") or src:match("^%s*<html") then
+	if srcOrErr:match("^%s*<!DOCTYPE") or srcOrErr:match("^%s*<html") then
 		warn("[FUSION] Respons HTML untuk " .. label)
 		return nil
 	end
 
-	local fn, compErr = compileChunk(src, "@" .. key)
+	local fn, compErr = compileChunk(srcOrErr, "@" .. key)
 	if type(fn) ~= "function" then
 		warn("[FUSION] Gagal compile " .. label .. ": " .. tostring(compErr))
 		return nil
