@@ -26,10 +26,6 @@ local UserInputService = getSvc("UserInputService")
 local RunService = getSvc("RunService")
 local ReplicatedStorage = getSvc("ReplicatedStorage")
 
-if Players and not Players.LocalPlayer then
-	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
-end
-
 local function reqSafe(inst)
 	if not inst then
 		return nil
@@ -102,7 +98,7 @@ end
 local function httpFetch(url)
 	local cleanUrl = tostring(url or ""):gsub("%s+", "")
 	if cleanUrl == "" then
-		return false, "URL kosong"
+		return false, "Empty URL"
 	end
 
 	local sep = cleanUrl:find("?", 1, true) and "&" or "?"
@@ -163,24 +159,24 @@ end
 local function loadModule(key, label, url)
 	local okFetch, srcOrErr = httpFetch(url)
 	if not okFetch then
-		warn("[FUSION] Gagal ambil " .. label .. ": " .. tostring(srcOrErr))
+		warn("[FUSION] Failed to fetch " .. label .. ": " .. tostring(srcOrErr))
 		return nil
 	end
 
 	if srcOrErr:match("^%s*<!DOCTYPE") or srcOrErr:match("^%s*<html") then
-		warn("[FUSION] Respons HTML untuk " .. label)
+		warn("[FUSION] HTML response for " .. label)
 		return nil
 	end
 
 	local fn, compErr = compileChunk(srcOrErr, "@" .. key)
 	if type(fn) ~= "function" then
-		warn("[FUSION] Gagal compile " .. label .. ": " .. tostring(compErr))
+		warn("[FUSION] Failed to compile " .. label .. ": " .. tostring(compErr))
 		return nil
 	end
 
 	local okRun, factoryOrMod = pcall(fn)
 	if not okRun then
-		warn("[FUSION] Gagal jalankan chunk " .. label .. ": " .. tostring(factoryOrMod))
+		warn("[FUSION] Failed to run " .. label .. ": " .. tostring(factoryOrMod))
 		return nil
 	end
 
@@ -188,7 +184,7 @@ local function loadModule(key, label, url)
 	if type(factoryOrMod) == "function" then
 		local okInit, initRet = pcall(factoryOrMod, ctx)
 		if not okInit then
-			warn("[FUSION] Error init " .. label .. ": " .. tostring(initRet))
+			warn("[FUSION] Init error in " .. label .. ": " .. tostring(initRet))
 			return nil
 		end
 		result = initRet
@@ -199,16 +195,23 @@ local function loadModule(key, label, url)
 	return ctx[key]
 end
 
-if not loadModule("Config", "Config", RAW_URLS.config) then
-	return
-end
-if not loadModule("Engine", "Engine", RAW_URLS.engine) then
-	return
-end
-if not loadModule("UI", "UI", RAW_URLS.ui) then
-	return
-end
+task.spawn(function()
+	if Players and not Players.LocalPlayer then
+		Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	end
+	ctx.LocalPlayer = Players and Players.LocalPlayer or ctx.LocalPlayer
 
-if type(ctx.Engine) == "table" and type(ctx.Engine.startLoop) == "function" then
-	pcall(ctx.Engine.startLoop, ctx)
-end
+	if not loadModule("Config", "Config", RAW_URLS.config) then
+		return
+	end
+	if not loadModule("Engine", "Engine", RAW_URLS.engine) then
+		return
+	end
+	if not loadModule("UI", "UI", RAW_URLS.ui) then
+		return
+	end
+
+	if type(ctx.Engine) == "table" and type(ctx.Engine.startLoop) == "function" then
+		pcall(ctx.Engine.startLoop, ctx)
+	end
+end)
